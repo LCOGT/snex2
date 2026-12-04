@@ -467,7 +467,7 @@ PLOTLY_COMPONENTS = [
 
 HERMES_API_URL = os.getenv('HERMES_API_URL', 'https://hermes.lco.global')
 
-SAVE_TEST_ALERTS = False
+SAVE_TEST_ALERTS = os.getenv('SAVE_TEST_ALERTS', '').lower() in ('1', 'true', 'yes')
 
 ALERT_STREAMS = [
     {

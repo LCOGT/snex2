@@ -46,6 +46,7 @@ services:
             - SCIMMA_AUTH_USERNAME=${SCIMMA_AUTH_USERNAME}
             - SCIMMA_AUTH_PASSWORD=${SCIMMA_AUTH_PASSWORD}
             - HOPSKOTCH_GROUP_ID=${HOPSKOTCH_GROUP_ID}
+            - SAVE_TEST_ALERTS=${SAVE_TEST_ALERTS:-}
             - TM_TOKEN=${TM_TOKEN}
             - HERMES_BASE_URL=${HERMES_BASE_URL}
             - HERMES_API_KEY=${HERMES_API_KEY}
@@ -71,3 +72,7 @@ services:
             - SCIMMA_AUTH_USERNAME=${SCIMMA_AUTH_USERNAME}
             - SCIMMA_AUTH_PASSWORD=${SCIMMA_AUTH_PASSWORD}
             - HOPSKOTCH_GROUP_ID=${HOPSKOTCH_GROUP_ID}
+            - SAVE_TEST_ALERTS=${SAVE_TEST_ALERTS:-}
+            - LCO_API_KEY=${LCO_API_KEY}
+        volumes:
+            - ${SNEX_GW_CONFIG_PATH}:/snex2/gw/config/:ro
