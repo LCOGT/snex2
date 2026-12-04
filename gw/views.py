@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.conf import settings
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -217,7 +218,7 @@ def submit_galaxy_observations_view(request):
                 observing_parameters['observation_mode'] = request.GET['observation_mode']
                 observing_parameters['site'] = 'any'
                 observing_parameters['min_lunar_distance'] = 20.0
-                observing_parameters['proposal'] = 'KEY2020B-001'
+                observing_parameters['proposal'] = settings.GW_PROPOSAL
 
                 now = datetime.utcnow()
                 observing_parameters['start'] = datetime.strftime(now, '%Y-%m-%dT%H:%M:%S')
