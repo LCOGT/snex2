@@ -53,6 +53,7 @@ services:
         volumes:
             - ${SNEX_THUMBNAIL_PATH}:/snex2/data/thumbs/
             - ${SNEX_DATA_UPLOAD}:/snex2/data/WEB/
+            - ${SNEX_GW_CONFIG_PATH}:/snex2/gw/config/:ro
     snex2-gw-listener:
         image: lcogt/snex2:latest
         container_name: snex2-snex2-gw-listener-1

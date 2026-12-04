@@ -2,19 +2,15 @@
 <script type="text/javascript">
 
 let aladinSkymap;
-window.addEventListener('load', () => {
-  let script = document.getElementById('aladin-js');
-  if (!script) {
-    script = Object.assign(document.createElement('script'), {id: 'aladin-js', src: '//aladin.cds.unistra.fr/AladinLite/api/v3/3.8.2/aladin.js'});
-    document.head.appendChild(script);
-  }
-  script.addEventListener('load', () => A.init.then(() => {
+A.init.then(() => {
     aladinSkymap = A.aladin('#aladin-lite-skymap-div',
     {
     survey: "P/DSS2/color", 
     fov:360,
     }
     );
+
+    aladinSkymap.addMOC(A.MOCFromJSON({{ credible_region|safe }}, {name: '90% credible region', color: '#84f', lineWidth: 1}));
 
     var targets = {{ targets|safe }};
 
@@ -25,7 +21,6 @@ window.addEventListener('load', () => {
         popup_info = ['RA: '.concat(target.ra, '<br>',  'Dec: ', target.dec, '<br>', 'Score: ', target.score.toFixed(4))];
         cat.addSources([A.marker(target.ra, target.dec, {popupTitle: target.name, popupDesc: popup_info})]);
     }
-  }));
 });
 
 </script>

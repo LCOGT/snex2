@@ -1,5 +1,5 @@
 from django import forms
-from crispy_forms.layout import Layout, Div, Row
+from crispy_forms.layout import Layout, Div
 from crispy_forms.helper import FormHelper
 
 
@@ -30,18 +30,7 @@ class GWGalaxyObservationForm(forms.Form):
     def layout(self):
 
         return Div(
-            Div(
-                Row('exposure_time'),
-                Row('epochs'),
-                Row('exposures_per_epoch'),
-                Row('filters'),
-                css_class='col-md-6'
-            ),
-            Div(
-                Row('ipp_value'),
-                Row('instrument_type'),
-                Row('observation_mode'),
-                css_class='col-md-6'
-            ),
+            Div('exposure_time', 'epochs', 'exposures_per_epoch', 'filters', css_class='col-md-6'),
+            Div('ipp_value', 'instrument_type', 'observation_mode', css_class='col-md-6'),
         css_class='row g-2'
         )

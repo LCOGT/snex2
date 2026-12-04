@@ -1,4 +1,8 @@
-from django.http import HttpResponse
+from django.contrib import messages
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 from django.db import transaction
 from django.db.models import F, Q
 from django.contrib.auth.decorators import login_required
@@ -9,7 +13,13 @@ from guardian.shortcuts import assign_perm
 import json
 import os
 from datetime import datetime, timedelta
-from tom_nonlocalizedevents.models import EventSequence
+import requests
+from astropy.time import Time
+from tom_nonlocalizedevents.models import EventSequence, NonLocalizedEvent
+from tom_nonlocalizedevents.services.gracedb import GraceDBClient, ingest_event_from_gracedb
+from gw.gw_event_handler import generate_galaxy_list
+from gw.templatetags.gw_tags import has_gw_permissions, has_images
+from custom_code.templatetags.custom_code_tags import airmass_collapse
 from gw.models import GWFollowupGalaxy
 from gw.forms import GWGalaxyObservationForm
 from tom_common.hooks import run_hook
@@ -18,6 +28,9 @@ from tom_observations.facility import get_service_class
 from tom_observations.models import ObservationRecord, ObservationGroup, DynamicCadence
 from tom_dataproducts.models import DataProduct, PhotometryReducedDatum
 from custom_code.thumbnails import cached_frame
+from rest_framework.exceptions import NotFound
+from rest_framework.response import Response
+from rest_framework.views import APIView
 from custom_code.utils import format_form_errors, unsubtracted_q
 import logging
 
@@ -77,38 +90,81 @@ class EventSequenceGalaxiesImagesView(LoginRequiredMixin, ListView):
         context['superevent_id'] = sequence.nonlocalizedevent.event_id 
         context['superevent_index'] = sequence.nonlocalizedevent.id
 
-        rows = []
-        for galaxy in context['object_list']:
-            images = []
-            photometry = PhotometryReducedDatum.objects.filter(
-                target__in=Target.objects.filter(Q(gwfollowupgalaxy_id=galaxy.id) | Q(name=galaxy.catalog_objname)),
-                value__has_key='basename')
-            subtractions = {datum.value['basename']: datum.value for datum in photometry.filter(value__background_subtracted=True)}
-            for datum in photometry.filter(unsubtracted_q()).order_by('timestamp'):
-                try:
-                    filenames = [cached_frame(datum.value['basename'])]
-                except OSError:
-                    continue
-                subtraction = subtractions.get(datum.value['basename'], {})
-                for key in ('template_image', 'difference_image'):
-                    if not subtraction.get(key):
-                        continue
-                    product = DataProduct.objects.filter(
-                        product_id=os.path.basename(subtraction[key]).split('.fits')[0], data_product_type=key).first()
-                    if product and product.data and os.path.isfile(product.data.path):
-                        filenames.append(product.data.path)
-                images.append({
-                    'obsdate': datum.timestamp.date(),
-                    'filter': datum.bandpass,
-                    'exposure_time': datum.value.get('exptime'),
-                    'filenames': filenames,
-                })
-            if images:
-                rows.append({'galaxy': galaxy, 'images': images})
-
-        context['rows'] = rows
-
         return context
+
+def galaxy_images(galaxy):
+    images = []
+    photometry = PhotometryReducedDatum.objects.filter(
+        target__in=Target.objects.filter(Q(gwfollowupgalaxy_id=galaxy.id) | Q(name=galaxy.catalog_objname)),
+        value__has_key='basename')
+    subtractions = {datum.value['basename']: datum.value for datum in photometry.filter(value__background_subtracted=True)}
+    for datum in photometry.filter(unsubtracted_q()).order_by('timestamp'):
+        image = {
+            'obsdate': datum.timestamp.date(),
+            'filter': datum.bandpass,
+            'exposure_time': datum.value.get('exptime'),
+        }
+        subtraction = subtractions.get(datum.value['basename'], {})
+        triplet = subtraction.get('difference_image') and DataProduct.objects.filter(
+            product_id=os.path.basename(subtraction['difference_image']).split('.fits')[0],
+            data_product_type='difference_image', data__endswith='.png').first()
+        if triplet:
+            image['triplet_id'] = triplet.id
+            images.append(image)
+            continue
+        try:
+            filenames = [cached_frame(datum.value['basename'])]
+        except OSError:
+            continue
+        for key in ('template_image', 'difference_image'):
+            if not subtraction.get(key):
+                continue
+            product = DataProduct.objects.filter(
+                product_id=os.path.basename(subtraction[key]).split('.fits')[0], data_product_type=key).first()
+            if product and product.data and os.path.isfile(product.data.path):
+                filenames.append(product.data.path)
+        image['filenames'] = filenames
+        images.append(image)
+    return images
+
+
+@login_required
+def galaxy_observation_rows_view(request, pk):
+    galaxy = get_object_or_404(GWFollowupGalaxy.objects.annotate(name=F('id')), pk=pk)
+    return render(request, 'gw/partials/galaxy_observation_rows.html', {'galaxy': galaxy, 'images': galaxy_images(galaxy)})
+
+
+@login_required
+def galaxy_visibility_view(request, pk):
+    galaxy = get_object_or_404(GWFollowupGalaxy, pk=pk)
+    return render(request, 'custom_code/airmass_collapse.html', airmass_collapse(galaxy))
+
+
+@login_required
+def galaxy_image_status_view(request, pk):
+    galaxy = get_object_or_404(GWFollowupGalaxy, pk=pk)
+    return HttpResponse('Images Have Been Taken' if has_images(galaxy, request.user) else 'No Images Yet')
+
+
+@login_required
+@require_POST
+def delete_gw_event_view(request, pk):
+    if not has_gw_permissions(request.user):
+        return HttpResponseForbidden()
+    event = get_object_or_404(NonLocalizedEvent, pk=pk)
+    event_id = event.event_id
+    event.delete()
+    messages.success(request, 'Deleted {} and its localizations, updates and galaxy lists'.format(event_id))
+    return redirect('nonlocalizedevents:index')
+
+
+@login_required
+def galaxy_triplet_view(request, pk):
+    product = DataProduct.objects.filter(pk=pk, data_product_type='difference_image', data__endswith='.png').first()
+    if not product or not os.path.isfile(product.data.path):
+        raise Http404
+    return FileResponse(open(product.data.path, 'rb'), content_type='image/png')
+
 
 @login_required
 def submit_galaxy_observations_view(request):
@@ -119,8 +175,8 @@ def submit_galaxy_observations_view(request):
 
     try:
         failed_obs = []
-        with transaction.atomic():
-            for galaxy in galaxies:
+        for galaxy in galaxies:
+            with transaction.atomic():
                 newtarget, created = Target.objects.get_or_create(
                         name=galaxy.catalog_objname,
                         #ra=galaxy.ra,
@@ -202,18 +258,24 @@ def submit_galaxy_observations_view(request):
                     continue
                     #response_data = {'failure': 'Unable to submit observation'}
 
+                try:
+                    observation_ids = facility.submit_observation(form.observation_payload())
+                except Exception as e:
+                    logger.error(msg=f'Unable to submit observation for {newtarget.name}: {e}')
+                    failed_obs.append(newtarget.name)
+                    continue
+
                 new_observations = []
-                # Create Observation record
-                record = ObservationRecord.objects.create(
-                    target=newtarget,
-                    facility=facility.name,
-                    parameters=form.serialize_parameters(),
-                    observation_id='template'
-                )
-                # Add the request user
-                record.parameters['start_user'] = request.user.username
-                record.save()
-                new_observations.append(record)
+                for observation_id in observation_ids:
+                    record = ObservationRecord.objects.create(
+                        target=newtarget,
+                        facility=facility.name,
+                        parameters=form.serialize_parameters(),
+                        observation_id=observation_id
+                    )
+                    record.parameters['start_user'] = request.user.username
+                    record.save()
+                    new_observations.append(record)
         
                 if len(new_observations) > 1 or form_data.get('cadence'):
                     observation_group = ObservationGroup.objects.create(name=form_data['name'])
@@ -275,3 +337,69 @@ def cancel_galaxy_observations_view(request):
         response_data = {'failure': 'Could not cancel follow-up observations for these galaxies'}
 
     return HttpResponse(json.dumps(response_data), content_type='application/json')
+
+
+class GWGalaxyEventAPIView(APIView):
+
+    def get(self, request, pk):
+        galaxy = GWFollowupGalaxy.objects.select_related('eventlocalization__nonlocalizedevent').filter(pk=pk).first()
+        if not galaxy:
+            raise NotFound('GW follow-up galaxy {} not found'.format(pk))
+        event = galaxy.eventlocalization.nonlocalizedevent
+        times = sorted(sequence.details['time'] for sequence in event.sequences.all()
+                       if isinstance(sequence.details, dict) and sequence.details.get('time'))
+        return Response({'id': galaxy.id, 'event_id': event.event_id, 'event_time': times[0] if times else None})
+
+
+@login_required
+@require_POST
+def ingest_gw_event_view(request):
+    if not has_gw_permissions(request.user):
+        return HttpResponseForbidden()
+
+    query = request.POST.get('query', '').strip()
+    if not query:
+        messages.error(request, 'Enter a GraceDB superevent ID')
+        return redirect('nonlocalizedevents:index')
+
+    if NonLocalizedEvent.objects.filter(event_id__iexact=query).exists():
+        messages.info(request, '{} is already in SNEx'.format(query))
+        return redirect(reverse('nonlocalizedevents:index') + '?query=' + query)
+
+    try:
+        superevent = GraceDBClient()._get('superevents/{}/'.format(query))
+    except requests.RequestException:
+        messages.error(request, 'Could not find {} in GraceDB'.format(query))
+        return redirect('nonlocalizedevents:index')
+
+    event_id = superevent['superevent_id']
+    success_count, errors = ingest_event_from_gracedb(event_id)
+    for error in errors:
+        messages.warning(request, error)
+
+    event = NonLocalizedEvent.objects.filter(event_id=event_id).first()
+    if event is None:
+        messages.error(request, 'Could not ingest {}'.format(event_id))
+        return redirect('nonlocalizedevents:index')
+
+    if superevent.get('t_0'):
+        event_time = Time(float(superevent['t_0']), format='gps').utc.isot + 'Z'
+        for sequence in event.sequences.all():
+            details = sequence.details or {}
+            if not details.get('time'):
+                details['time'] = event_time
+                sequence.details = details
+                sequence.save(update_fields=['details'])
+
+    sequence = event.sequences.filter(localization__isnull=False).order_by('-sequence_id').first()
+    if sequence and not GWFollowupGalaxy.objects.filter(eventlocalization=sequence.localization).exists():
+        try:
+            response = requests.get(sequence.localization.skymap_url, timeout=120)
+            response.raise_for_status()
+            generate_galaxy_list(sequence.localization, response.content)
+        except requests.RequestException as e:
+            messages.warning(request, 'Could not download the skymap for {}: {}'.format(event_id, e))
+
+    galaxies = GWFollowupGalaxy.objects.filter(eventlocalization__nonlocalizedevent=event).count()
+    messages.success(request, 'Ingested {} ({} skymaps, {} galaxies)'.format(event_id, success_count, galaxies))
+    return redirect('nonlocalizedevents:index')
