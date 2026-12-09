@@ -70,7 +70,7 @@
       </td>
       <td>{{ galaxy.catalog_objname }}<br>
 	{% if galaxy|get_target_id %}
-	  <span><a href="{% url 'targets:detail' galaxy|get_target_id %}">Target Created and Observations Requested</a></span><br>
+	  <span><a href="{% url 'targets:detail' galaxy|get_target_id %}">Target Created</a></span><br>
 	  <span hx-get="{% url 'gw-galaxy-image-status' galaxy.id %}" hx-trigger="intersect once">Checking for images...</span>
 	{% else %}
 	  <span>Observations Not Triggered</span>

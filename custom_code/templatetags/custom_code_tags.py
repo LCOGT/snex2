@@ -21,6 +21,7 @@ from tom_dataproducts.forms import DataShareForm
 from tom_dataproducts.templatetags.dataproduct_extras import dataproduct_list_for_target
 from tom_observations.models import ObservationRecord, ObservationGroup
 from tom_common.hooks import run_hook
+from gw.models import GWFollowupGalaxy
 
 from astroplan import Observer, FixedTarget, time_grid_from_range, moon_illumination
 import datetime
@@ -508,10 +509,19 @@ def target_data_with_user(context, target):
     Displays the data of a target.
     """
     user = context['request'].user
+    galaxy = None
+    sequence = None
+    if target.gwfollowupgalaxy_id is not None:
+        galaxy = GWFollowupGalaxy.objects.select_related('eventlocalization__nonlocalizedevent').filter(
+            id=int(target.gwfollowupgalaxy_id)).first()
+        if galaxy:
+            sequence = galaxy.eventlocalization.sequences.order_by('-sequence_id').first()
     return {
         'target': target,
         'user': user,
-        'sharing': getattr(settings, 'DATA_SHARING', None)
+        'sharing': getattr(settings, 'DATA_SHARING', None),
+        'gw_galaxy': galaxy,
+        'gw_sequence': sequence
     }
 
 
