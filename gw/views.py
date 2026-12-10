@@ -302,7 +302,7 @@ def submit_galaxy_observations_view(request):
                 observing_parameters['observation_mode'] = request.GET['observation_mode']
                 observing_parameters['site'] = 'any'
                 observing_parameters['min_lunar_distance'] = 20.0
-                observing_parameters['proposal'] = settings.GW_PROPOSAL
+                observing_parameters['proposal'] = request.GET.get('proposal') or settings.GW_PROPOSAL
 
                 now = datetime.utcnow()
                 observing_parameters['start'] = datetime.strftime(now, '%Y-%m-%dT%H:%M:%S')
