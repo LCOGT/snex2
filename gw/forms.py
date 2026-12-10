@@ -11,6 +11,7 @@ class GWGalaxyObservationForm(forms.Form):
     ipp_value = forms.FloatField(min_value=0.5, max_value=2.0, label='IPP', initial=1.0)
     observation_mode = forms.ChoiceField(choices=(('NORMAL', 'Normal'), ('RAPID_RESPONSE', 'Rapid-Response'), ('TIME_CRITICAL', 'Time-Critical')), label='Observation Mode', initial=('RAPID_RESPONSE', 'Rapid-Response'))
     filters = forms.CharField(initial='g,i', label='Filters')
+    submit_to_treasuremap = forms.BooleanField(required=False, initial=False, label='Submit planned pointings to Treasure Map')
     instrument_type = forms.ChoiceField(
             choices=(('0M4-SCICAM-QHY600', '0.4 meter QHY'), 
                      ('1M0-SCICAM-SINISTRO', '1.0 meter Sinistro'), 
@@ -31,6 +32,6 @@ class GWGalaxyObservationForm(forms.Form):
 
         return Div(
             Div('exposure_time', 'epochs', 'exposures_per_epoch', 'filters', css_class='col-md-6'),
-            Div('ipp_value', 'instrument_type', 'observation_mode', css_class='col-md-6'),
+            Div('ipp_value', 'instrument_type', 'observation_mode', 'submit_to_treasuremap', css_class='col-md-6'),
         css_class='row g-2'
         )

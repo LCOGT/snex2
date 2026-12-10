@@ -23,6 +23,7 @@ from gw.gw_event_handler import generate_galaxy_list
 from gw.templatetags.gw_tags import has_gw_permissions, has_images
 from custom_code.templatetags.custom_code_tags import airmass_collapse
 from gw.models import GWFollowupGalaxy
+from gw.treasure_map_utils import build_tm_pointings, submit_tm_pointings
 from gw.forms import GWGalaxyObservationForm
 from tom_common.hooks import run_hook
 from tom_targets.models import Target
@@ -44,6 +45,7 @@ GALAXY_OBSERVATION_SORTS = {
     'observed': 'Latest observation',
     'brightest': 'Brightest source',
 }
+GALAXY_OBSERVATION_PAGE_SIZES = (5, 10, 30, 60)
 
 
 class GWFollowupGalaxyListView(LoginRequiredMixin, ListView):
@@ -124,6 +126,10 @@ class EventSequenceGalaxiesImagesView(LoginRequiredMixin, ListView):
             galaxies.sort(key=lambda galaxy: -galaxy.score)
         return galaxies
 
+    def get_paginate_by(self, queryset):
+        per_page = self.request.GET.get('per_page', '')
+        return int(per_page) if per_page.isdigit() and int(per_page) in GALAXY_OBSERVATION_PAGE_SIZES else self.paginate_by
+
     def get_template_names(self):
         if getattr(self.request, 'htmx', False):
             return [self.partial_template_name]
@@ -138,6 +144,8 @@ class EventSequenceGalaxiesImagesView(LoginRequiredMixin, ListView):
         context['superevent_index'] = sequence.nonlocalizedevent.id
         context['sort'] = self.request.GET.get('sort') if self.request.GET.get('sort') in GALAXY_OBSERVATION_SORTS else 'rank'
         context['sorts'] = GALAXY_OBSERVATION_SORTS
+        context['per_page'] = self.get_paginate_by(self.object_list)
+        context['page_sizes'] = GALAXY_OBSERVATION_PAGE_SIZES
         return context
 
 
@@ -251,6 +259,7 @@ def submit_galaxy_observations_view(request):
 
     try:
         failed_obs = []
+        all_pointings = []
         for galaxy in galaxies:
             with transaction.atomic():
                 newtarget, created = Target.objects.get_or_create(
@@ -374,19 +383,23 @@ def submit_galaxy_observations_view(request):
                     assign_perm('tom_observations.change_observationrecord', groups, record)
                     assign_perm('tom_observations.delete_observationrecord', groups, record)
 
-                ### Submit pointing to TreasureMap
-                #pointings = build_tm_pointings(newtarget, observing_parameters)
-
-                #all_pointings += pointings
-
-            #submitted = submit_tm_pointings(galaxy.eventlocalization.sequences.first(), all_pointings)
-            #if not submitted:
-            #    logger.error('Submitting to Treasure Map failed for these observations')
+                if request.GET.get('submit_to_treasuremap'):
+                    try:
+                        all_pointings += build_tm_pointings(newtarget, observing_parameters)
+                    except Exception as e:
+                        logger.error(f'Building Treasure Map pointings failed for {newtarget.name}: {e}')
 
         if not failed_obs:
             failed_obs_str = 'All observations submitted successfully'
         else:
             failed_obs_str = 'Observations failed to submit for the following galaxies: ' + ','.join(failed_obs)
+
+        if request.GET.get('submit_to_treasuremap'):
+            sequence = galaxies.first().eventlocalization.sequences.first()
+            if all_pointings and submit_tm_pointings(sequence, all_pointings):
+                failed_obs_str += f'\n{len(all_pointings)} planned pointings submitted to Treasure Map'
+            else:
+                failed_obs_str += '\nSubmitting pointings to Treasure Map failed'
         response_data = {'success': 'Submitted',
                          'failed_obs': failed_obs_str}
 

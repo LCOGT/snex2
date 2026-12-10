@@ -3,6 +3,16 @@
 <div class="row">
   <div class="col-md-6">
     <span class="float-start">{{ galaxy_count }} Galaxies with observations &nbsp;</span>
+    <span class="float-start">
+      Show:
+      <select name="per_page" class="form-select form-select-sm d-inline-block w-auto" hx-get="{{ request.path }}"
+              hx-target="#galaxy-observations" hx-vals='{"sort": "{{ sort }}"}' hx-push-url="true">
+        {% for size in page_sizes %}
+        <option value="{{ size }}"{% if size == per_page %} selected{% endif %}>{{ size }}</option>
+        {% endfor %}
+      </select>
+      &nbsp;
+    </span>
     <div hx-boost="true" hx-target="#galaxy-observations">
       {% bootstrap_pagination page_obj extra=request.GET.urlencode %}
     </div>
@@ -11,7 +21,7 @@
     <span class="float-end" hx-boost="true" hx-target="#galaxy-observations">
       Sort by:
       {% for key, label in sorts.items %}
-      {% if key == sort %}<b>{{ label }}</b>{% else %}<a href="?sort={{ key }}">{{ label }}</a>{% endif %}{% if not forloop.last %} |{% endif %}
+      {% if key == sort %}<b>{{ label }}</b>{% else %}<a href="?sort={{ key }}&per_page={{ per_page }}">{{ label }}</a>{% endif %}{% if not forloop.last %} |{% endif %}
       {% endfor %}
     </span>
   </div>
