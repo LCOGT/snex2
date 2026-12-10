@@ -7,6 +7,7 @@
         aria-labelledby="proposal-filter-btn"
         style="max-height: 320px; overflow-y: auto; min-width: 220px; background: #fff !important; color: #212529 !important; border: 1px solid #ccc;"
         onclick="event.stopPropagation()">
+    <input type="hidden" name="proposal_filter" value="1">
     {% for code in available_proposals %}
     <div class="form-check">
       <input class="form-check-input" type="checkbox" name="proposal" value="{{ code }}"
@@ -18,7 +19,7 @@
     {% endfor %}
     <div class="mt-2">
       <button type="submit" class="btn btn-sm btn-primary">Apply</button>
-      <a href="{{ request.path }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+      <a href="{{ request.path }}?proposal_filter=1" class="btn btn-sm btn-outline-secondary">Clear</a>
     </div>
   </form>
 </div>
