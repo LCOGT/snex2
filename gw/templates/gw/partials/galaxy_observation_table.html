@@ -1,0 +1,38 @@
+{% load django_bootstrap5 gw_tags %}
+{% if user|has_gw_permissions %}
+<div class="row">
+  <div class="col-md-6">
+    <span class="float-start">{{ galaxy_count }} Galaxies with observations &nbsp;</span>
+    <div hx-boost="true" hx-target="#galaxy-observations">
+      {% bootstrap_pagination page_obj extra=request.GET.urlencode %}
+    </div>
+  </div>
+  <div class="col-md-6">
+    <span class="float-end" hx-boost="true" hx-target="#galaxy-observations">
+      Sort by:
+      {% for key, label in sorts.items %}
+      {% if key == sort %}<b>{{ label }}</b>{% else %}<a href="?sort={{ key }}">{{ label }}</a>{% endif %}{% if not forloop.last %} |{% endif %}
+      {% endfor %}
+    </span>
+  </div>
+</div>
+<table class="table">
+  <thead class="thead-light">
+    <tr>
+      <th>Name</th>
+      <th>Score</th>
+      <th>Coords</th>
+      <th>Distance</th>
+      <th>Science / Template / Difference</th>
+    </tr>
+  </thead>
+  {% for galaxy in galaxies %}
+  <tbody hx-get="{% url 'gw-galaxy-observation-rows' galaxy.id %}" hx-trigger="intersect once" hx-swap="outerHTML">
+    <tr><td colspan="5" class="text-muted">Loading {{ galaxy.catalog_objname }}...</td></tr>
+  </tbody>
+  {% endfor %}
+</table>
+<div hx-boost="true" hx-target="#galaxy-observations">
+  {% bootstrap_pagination page_obj extra=request.GET.urlencode %}
+</div>
+{% endif %}

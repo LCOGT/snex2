@@ -17,33 +17,15 @@
   </div>
 </nav>
 <div class="row">
-  <div class="col-md-6">
-    <span class="float-start">{{ galaxy_count }} Galaxies &nbsp;</span>
-    {% bootstrap_pagination page_obj extra=request.GET.urlencode %}
-  </div>
-  <div class="col-md-6">
+  <div class="col-md-12">
     <span class="float-end">
       <a href="{% url 'nonlocalizedevents:detail' superevent_index %}">View this SuperEvent</a> |
       <a href="{% url 'nonlocalizedevents-galaxies' sequence.id %}">Galaxy List</a>
     </span>
   </div>
 </div>
-<table class="table">
-  <thead class="thead-light">
-    <tr>
-      <th>Name<br /><p></p></th>
-      <th>Score<br /><p></p></th>
-      <th>Coords<br /><p></p></th>
-      <th>Distance<br /><p></p></th>
-      <th>Reference<br /><p></p></th>
-    </tr>
-  </thead>
-  {% for galaxy in galaxies %}
-  <tbody hx-get="{% url 'gw-galaxy-observation-rows' galaxy.id %}" hx-trigger="intersect once" hx-swap="outerHTML">
-    <tr><td colspan="5" class="text-muted">Loading {{ galaxy.catalog_objname }}...</td></tr>
-  </tbody>
-  {% endfor %}
-</table>
-{% bootstrap_pagination page_obj extra=request.GET.urlencode %}
+<div id="galaxy-observations">
+  {% include 'gw/partials/galaxy_observation_table.html' %}
+</div>
 {% endif %}
 {% endblock %}

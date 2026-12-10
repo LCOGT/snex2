@@ -141,7 +141,7 @@ class SNExDataProductViewSet(DataProductViewSet):
                             status=status.HTTP_400_BAD_REQUEST)
         if existing and not targets_for_user(request.user, Target.objects.filter(pk=existing.target_id), 'change_target').exists():
             return Response({'product_id': f'You do not have access to {product_id}.'}, status=status.HTTP_403_FORBIDDEN)
-        if raw and existing:
+        if raw and existing and not image:
             return Response({'id': existing.id, 'product_id': product_id, 'already_posted': True,
                              'already_reduced': any(datums.exists() for datums in dataproduct_datums(existing))}, status=status.HTTP_200_OK)
 

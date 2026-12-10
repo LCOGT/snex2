@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Max, Q
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import Group
@@ -13,9 +13,10 @@ from django.views.generic import ListView
 from guardian.shortcuts import assign_perm
 import json
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import requests
 from astropy.time import Time
+from astropy.coordinates import SkyCoord
 from tom_nonlocalizedevents.models import EventSequence, NonLocalizedEvent
 from tom_nonlocalizedevents.services.gracedb import GraceDBClient, ingest_event_from_gracedb
 from gw.gw_event_handler import generate_galaxy_list
@@ -36,6 +37,13 @@ from custom_code.utils import format_form_errors, unsubtracted_q
 import logging
 
 logger = logging.getLogger(__name__)
+
+GALAXY_OBSERVATION_SORTS = {
+    'rank': 'Galaxy rank',
+    'recent': 'Newest subtraction',
+    'observed': 'Latest observation',
+    'brightest': 'Brightest source',
+}
 
 
 class GWFollowupGalaxyListView(LoginRequiredMixin, ListView):
@@ -67,50 +75,113 @@ class GWFollowupGalaxyListView(LoginRequiredMixin, ListView):
 class EventSequenceGalaxiesImagesView(LoginRequiredMixin, ListView):
 
     template_name = 'gw/galaxy_observations.html'
+    partial_template_name = 'gw/partials/galaxy_observation_table.html'
     paginate_by = 5
     model = GWFollowupGalaxy
     context_object_name = 'galaxies'
 
     def get_queryset(self):
         sequence = EventSequence.objects.get(id=self.kwargs['id'])
-        loc = sequence.localization
-        galaxies = GWFollowupGalaxy.objects.filter(eventlocalization=loc)
-        galaxies = galaxies.annotate(name=F("id"))
+        galaxies = list(GWFollowupGalaxy.objects.filter(eventlocalization=sequence.localization).annotate(name=F('id')))
+        by_id = {galaxy.id: galaxy for galaxy in galaxies}
+        by_name = {galaxy.catalog_objname: galaxy for galaxy in galaxies}
+        galaxy_of_target = {}
+        for target in Target.objects.filter(Q(gwfollowupgalaxy_id__in=list(by_id)) | Q(name__in=list(by_name))):
+            galaxy = by_id.get(int(target.gwfollowupgalaxy_id)) if target.gwfollowupgalaxy_id is not None else None
+            galaxy = galaxy or by_name.get(target.name)
+            if galaxy:
+                galaxy_of_target[target.id] = galaxy
 
-        return galaxies.order_by('-score')
-    
+        observed = {}
+        for row in PhotometryReducedDatum.objects.filter(target_id__in=list(galaxy_of_target), value__has_key='basename').filter(
+                unsubtracted_q()).values('target_id').annotate(latest=Max('timestamp')):
+            galaxy_id = galaxy_of_target[row['target_id']].id
+            observed[galaxy_id] = max(observed.get(galaxy_id, row['latest']), row['latest'])
+
+        recent = {}
+        brightest = {}
+        for product in DataProduct.objects.filter(target_id__in=list(galaxy_of_target), data_product_type='difference_image',
+                                                  data__endswith='.png'):
+            galaxy_id = galaxy_of_target[product.target_id].id
+            recent[galaxy_id] = max(recent.get(galaxy_id, product.modified), product.modified)
+            try:
+                candidates = json.loads(product.extra_data).get('candidates') or [] if product.extra_data else []
+            except ValueError:
+                candidates = []
+            mags = [candidate['mag'] for candidate in candidates if candidate.get('mag') is not None]
+            if mags:
+                brightest[galaxy_id] = min(brightest.get(galaxy_id, min(mags)), min(mags))
+
+        galaxies = [galaxy for galaxy in galaxies if galaxy.id in observed]
+        sort = self.request.GET.get('sort')
+        if sort == 'recent':
+            galaxies.sort(key=lambda galaxy: recent.get(galaxy.id) or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+        elif sort == 'observed':
+            galaxies.sort(key=lambda galaxy: observed[galaxy.id], reverse=True)
+        elif sort == 'brightest':
+            galaxies.sort(key=lambda galaxy: brightest.get(galaxy.id, float('inf')))
+        else:
+            galaxies.sort(key=lambda galaxy: -galaxy.score)
+        return galaxies
+
+    def get_template_names(self):
+        if getattr(self.request, 'htmx', False):
+            return [self.partial_template_name]
+        return [self.template_name]
+
     def get_context_data(self, **kwargs):
-
         context = super().get_context_data(**kwargs)
-
         sequence = EventSequence.objects.get(id=self.kwargs['id'])
         context['sequence'] = sequence
-        galaxies = self.get_queryset()
-        context['galaxy_count'] = len(galaxies)
-
-        context['superevent_id'] = sequence.nonlocalizedevent.event_id 
+        context['galaxy_count'] = len(self.object_list)
+        context['superevent_id'] = sequence.nonlocalizedevent.event_id
         context['superevent_index'] = sequence.nonlocalizedevent.id
-
+        context['sort'] = self.request.GET.get('sort') if self.request.GET.get('sort') in GALAXY_OBSERVATION_SORTS else 'rank'
+        context['sorts'] = GALAXY_OBSERVATION_SORTS
         return context
+
 
 def galaxy_images(galaxy):
     images = []
     photometry = PhotometryReducedDatum.objects.filter(
         target__in=Target.objects.filter(Q(gwfollowupgalaxy_id=galaxy.id) | Q(name=galaxy.catalog_objname)),
         value__has_key='basename')
-    subtractions = {datum.value['basename']: datum.value for datum in photometry.filter(value__background_subtracted=True)}
+    subtractions = {}
+    for datum in photometry.filter(value__background_subtracted=True).order_by('-id'):
+        product_id = os.path.basename(datum.value.get('difference_image') or '').split('.fits')[0]
+        triplet = product_id and DataProduct.objects.filter(
+            product_id=product_id, data_product_type='difference_image', data__endswith='.png').first()
+        current = subtractions.get(datum.value['basename'])
+        if current is None or (triplet and not current[1]):
+            subtractions[datum.value['basename']] = (datum, triplet)
     for datum in photometry.filter(unsubtracted_q()).order_by('timestamp'):
+        subtraction, triplet = subtractions.get(datum.value['basename'], (None, None))
         image = {
-            'obsdate': datum.timestamp.date(),
+            'obsdate': datum.timestamp,
             'filter': datum.bandpass,
-            'exposure_time': datum.value.get('exptime'),
+            'exposure_time': datum.exposure_time,
+            'telescope': datum.telescope,
+            'instrument': datum.instrument,
+            'template_source': subtraction.value.get('template_source') if subtraction else None,
+            'limit': subtraction.limit if subtraction else None,
         }
-        subtraction = subtractions.get(datum.value['basename'], {})
-        triplet = subtraction.get('difference_image') and DataProduct.objects.filter(
-            product_id=os.path.basename(subtraction['difference_image']).split('.fits')[0],
-            data_product_type='difference_image', data__endswith='.png').first()
         if triplet:
-            image['triplet_id'] = triplet.id
+            try:
+                extra = json.loads(triplet.extra_data) if triplet.extra_data else {}
+            except ValueError:
+                extra = {}
+            candidates = extra.get('candidates') or []
+            panel_width = extra.get('panel_width')
+            for number, candidate in enumerate(candidates, start=1):
+                candidate['number'] = number
+                candidate['offset'] = round(float(SkyCoord(candidate['ra'], candidate['dec'], unit='deg').separation(
+                    SkyCoord(galaxy.ra, galaxy.dec, unit='deg')).arcsec), 1)
+                if panel_width:
+                    candidate['markers'] = [{'left': 100. * (left + candidate['x'] * panel_width), 'top': 100. * candidate['y']}
+                                            for left in extra.get('panel_left', [])]
+            image.update(triplet_id=triplet.id, coverage=extra.get('coverage'), badness=extra.get('badness'),
+                         size_arcmin=extra.get('size_arcmin'), candidates=candidates,
+                         poor=extra.get('coverage') is not None and (extra.get('coverage') < 0.5 or extra.get('badness') is None))
             images.append(image)
             continue
         try:
@@ -118,10 +189,10 @@ def galaxy_images(galaxy):
         except OSError:
             continue
         for key in ('template_image', 'difference_image'):
-            if not subtraction.get(key):
+            if not subtraction or not subtraction.value.get(key):
                 continue
             product = DataProduct.objects.filter(
-                product_id=os.path.basename(subtraction[key]).split('.fits')[0], data_product_type=key).first()
+                product_id=os.path.basename(subtraction.value[key]).split('.fits')[0], data_product_type=key).first()
             if product and product.data and os.path.isfile(product.data.path):
                 filenames.append(product.data.path)
         image['filenames'] = filenames
@@ -131,6 +202,8 @@ def galaxy_images(galaxy):
 
 @login_required
 def galaxy_observation_rows_view(request, pk):
+    if not has_gw_permissions(request.user):
+        return HttpResponseForbidden()
     galaxy = get_object_or_404(GWFollowupGalaxy.objects.annotate(name=F('id')), pk=pk)
     return render(request, 'gw/partials/galaxy_observation_rows.html', {'galaxy': galaxy, 'images': galaxy_images(galaxy)})
 
@@ -161,6 +234,8 @@ def delete_gw_event_view(request, pk):
 
 @login_required
 def galaxy_triplet_view(request, pk):
+    if not has_gw_permissions(request.user):
+        return HttpResponseForbidden()
     product = DataProduct.objects.filter(pk=pk, data_product_type='difference_image', data__endswith='.png').first()
     if not product or not os.path.isfile(product.data.path):
         raise Http404
