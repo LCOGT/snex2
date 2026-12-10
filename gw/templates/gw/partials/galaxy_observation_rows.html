@@ -44,9 +44,9 @@
         {% if image.candidates %}
         <div class="d-flex align-items-start small">
           <span role="button" class="fw-bold text-nowrap pe-3" style="padding-top: 0.25rem; user-select: none;"
-                onclick="var table = this.nextElementSibling; table.classList.toggle('d-none'); this.querySelector('.twisty').innerHTML = table.classList.contains('d-none') ? '&#9656;' : '&#9662;';"><span class="twisty">&#9656;</span> Sources Found ({{ image.candidates|length }})</span>
-        <table class="table table-sm small mb-0 d-none">
-          <thead><tr><th>#</th><th>RA</th><th>Dec</th><th>Mag</th><th>S/N</th><th>Offset</th></tr></thead>
+                onclick="var table = this.nextElementSibling; table.classList.toggle('d-none'); this.querySelector('.twisty').innerHTML = table.classList.contains('d-none') ? '&#9656;' : '&#9662;';"><span class="twisty">&#9662;</span> Sources Found ({{ image.candidates|length }})</span>
+        <table class="table table-sm small mb-0">
+          <thead><tr><th>#</th><th>RA</th><th>Dec</th><th>Mag</th><th>S/N</th><th>Offset</th><th></th></tr></thead>
           <tbody>
           {% for candidate in image.candidates %}
             <tr>
@@ -56,6 +56,7 @@
               <td>{% if candidate.mag is not None %}{{ candidate.mag|floatformat:2 }} &plusmn; {{ candidate.error|floatformat:2 }}{% endif %}</td>
               <td>{{ candidate.snr|floatformat:1 }}</td>
               <td>{{ candidate.offset|floatformat:1 }}&Prime;</td>
+              <td><a href="{% url 'create-target' %}?name={{ galaxy.catalog_objname|urlencode }}-C{{ candidate.number }}&ra={{ candidate.ra }}&dec={{ candidate.dec }}&type=SIDEREAL" target="_blank">Create target</a></td>
             </tr>
           {% endfor %}
           </tbody>
