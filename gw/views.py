@@ -39,7 +39,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 GALAXY_OBSERVATION_SORTS = {
-    'rank': 'Galaxy rank',
+    'rank': 'Galaxy score',
     'recent': 'Newest subtraction',
     'observed': 'Latest observation',
     'brightest': 'Brightest source',
