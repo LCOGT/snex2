@@ -272,12 +272,12 @@ def submit_galaxy_observations_view(request):
                 if created:
                     newtarget.ra = galaxy.ra
                     newtarget.dec = galaxy.dec
-                    newtarget.gwfollowupgalaxy_id = galaxy.id
-                    newtarget.save()
                     gw = Group.objects.get(name='GWO4')
                     assign_perm('custom_code.view_target', gw, newtarget)
                     assign_perm('custom_code.change_target', gw, newtarget)
                     assign_perm('custom_code.delete_target', gw, newtarget)
+                newtarget.gwfollowupgalaxy_id = galaxy.id
+                newtarget.save()
 
                 ### Create and submit the observation requests
                 form_data = {'name': newtarget.name,

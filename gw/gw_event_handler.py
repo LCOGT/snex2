@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from tom_nonlocalizedevents.alertstream_handlers.igwn_event_handler import handle_igwn_message
 from tom_nonlocalizedevents.models import NonLocalizedEvent
-from gw.find_galaxies import generate_galaxy_list
+from gw import find_galaxies
 from gw.models import GWFollowupGalaxy
 from tom_common.hooks import run_hook
 
@@ -31,7 +31,7 @@ def generate_galaxy_list(localization, skymap_bytes=None):
             with tempfile.NamedTemporaryFile(suffix='.multiorder.fits', delete=False) as f:
                 f.write(skymap_bytes)
             skymap_filepath = f.name
-        generate_galaxy_list(localization, skymap_filepath=skymap_filepath)
+        find_galaxies.generate_galaxy_list(localization, skymap_filepath=skymap_filepath)
     except Exception as e:
         logger.error('Could not generate galaxy list with exception {}'.format(e))
         logger.error(traceback.format_exc())
@@ -62,10 +62,6 @@ def handle_igwn_message_with_galaxies(message, metadata):
     localization = event_sequence.localization
     if localization is None or GWFollowupGalaxy.objects.filter(eventlocalization=localization).exists():
         return nonlocalizedevent, event_sequence
-    try:
-        generate_galaxy_list(localization)
-    except Exception as e:
-        logger.error('Could not generate galaxy list with exception {}'.format(e))
-        logger.error(traceback.format_exc())
+    generate_galaxy_list(localization, skymap_bytes)
 
     return nonlocalizedevent, event_sequence

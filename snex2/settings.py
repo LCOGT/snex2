@@ -368,7 +368,7 @@ PROPOSAL_ROLLOVERS = [
     {'old_id': 'KEY2023B-002', 'new_id': 'KEY2026B-003', 'semester_start': '2026-08-01'},
 ]
 
-GW_PROPOSAL = os.getenv('GW_PROPOSAL', 'KEY2020B-001')
+GW_PROPOSAL = os.getenv('GW_PROPOSAL') or 'KEY2020B-001'
 
 
 DATA_PRODUCT_TYPES = {
