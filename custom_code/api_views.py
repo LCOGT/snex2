@@ -18,7 +18,7 @@ from tom_targets.api_views import TargetViewSet
 from tom_targets.models import Target, TargetName
 from tom_targets.permissions import targets_for_user
 
-from custom_code.filters import SNExPhotometryFilter
+from custom_code.filters import SNExPhotometryFilter, SNExTargetFilterSet
 from custom_code.processors.data_processor import merge_into_observation, run_custom_data_processor
 from custom_code.processors.spectroscopy_processor import SpecProcessor
 from custom_code.scheduling import save_comments
@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 class SNExTargetViewSet(TargetViewSet):
     serializer_class = SNExTargetSerializer
+    filterset_class = SNExTargetFilterSet
 
     def get_serializer(self, *args, **kwargs):
         self._serializer = super().get_serializer(*args, **kwargs)
