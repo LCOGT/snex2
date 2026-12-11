@@ -2,6 +2,9 @@
 <dl class="row" style="display: block; margin-top: 1rem;">
   <button type="button" class="btn btn-primary" title="Update the name, classification, redshift and other names from TNS"
     hx-post="{% url 'update-from-tns' target.id %}" hx-swap="none" hx-disabled-elt="this">Update from TNS</button>
+  {% if user.is_superuser %}
+  <a href="{% url 'targets:update' pk=target.id %}" title="Edit target" class="btn btn-secondary">Edit</a>
+  {% endif %}
   {% if sharing %}
   <a href="{% url 'tom_targets:share' pk=target.id %}" title="Share target" class="btn btn-info">Share</a>
   {% endif %}
@@ -75,6 +78,18 @@
   }
   </script>
 </dl> 
+{% if gw_galaxy %}
+<dl class="row">
+  <h5>GW Event:</h5>
+</dl>
+<dl class="row" style="display: block;">
+  <a href="{% url 'nonlocalizedevents:detail' gw_galaxy.eventlocalization.nonlocalizedevent.id %}">{{ gw_galaxy.eventlocalization.nonlocalizedevent.event_id }}</a>
+  {% if gw_sequence %}
+  (<a href="{% url 'nonlocalizedevents-galaxies' gw_sequence.id %}">Galaxy List</a> |
+  <a href="{% url 'nonlocalizedevents-sequence-images' gw_sequence.id %}">Galaxy Observations</a>)
+  {% endif %}
+</dl>
+{% endif %}
 {% science_tags_dropdown target %}
 <dl class="row">
   <h5>Interested Persons:</h5>

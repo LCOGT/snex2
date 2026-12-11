@@ -4,6 +4,8 @@ import healpy as hp
 import numpy as np
 from astropy.table import Table
 from configparser import ConfigParser
+from ligo.skymap.io import read_sky_map
+from ligo.skymap.moc import rasterize
 from scipy.stats import norm
 #from scipy.special import gammaincinv
 #from scipy.special import gammaincc
@@ -15,6 +17,15 @@ import logging
 
 logger = logging.getLogger(__name__)
 BASE_DIR = settings.BASE_DIR
+SKYMAP_ORDER = 9
+
+
+def read_flat_skymap(source, distances=False):
+    skymap = rasterize(read_sky_map(source, moc=True), order=SKYMAP_ORDER)
+    prob = hp.reorder(np.asarray(skymap['PROBDENSITY']) * hp.nside2pixarea(2 ** SKYMAP_ORDER), n2r=True)
+    if not distances:
+        return prob
+    return [prob] + [hp.reorder(np.asarray(skymap[name]), n2r=True) for name in ('DISTMU', 'DISTSIGMA', 'DISTNORM')]
 
 
 def generate_galaxy_list(eventlocalization, completeness=None, credzone=None, skymap_filepath=None):
@@ -27,9 +38,9 @@ def generate_galaxy_list(eventlocalization, completeness=None, credzone=None, sk
 
     # Parameters:
     config = ConfigParser(inline_comment_prefixes=';')
-    config.read(os.path.join(BASE_DIR, 'gw/gw_config.ini'))
+    config.read(os.path.join(BASE_DIR, 'gw/config/gw_config.ini'))
     
-    catalog_path = config.get('GALAXIES', 'CATALOG_PATH') # Path to numpy file containing the galaxy catalog (faster than getting from the db)
+    catalog_path = os.path.join(BASE_DIR, config.get('GALAXIES', 'CATALOG_PATH')) # Path to numpy file containing the galaxy catalog (faster than getting from the db)
     
     # Matching parameters:
     if not credzone:
@@ -53,19 +64,13 @@ def generate_galaxy_list(eventlocalization, completeness=None, credzone=None, sk
         if not eventlocalization.distance_mean:
             ### This is a burst alert, so just read the probabilities from the map
             ### and fix the distance to only look at nearby galaxies
-            if skymap_filepath is not None:
-                prob = hp.read_map(skymap_filepath, field=0, verbose=False)
-            else:
-                prob = hp.read_map(eventlocalization.skymap_url.replace('.multiorder.fits','.fits.gz'), field=0, verbose=False)
+            prob = read_flat_skymap(skymap_filepath or eventlocalization.skymap_url)
             ### Fix distance vectors:
             distmu = np.ones(len(prob)) * 10.0 # Fix to 10 Mpc
             distsigma = np.ones(len(prob)) * 10.0 # Fix to 10 Mpc
             distnorm = np.ones(len(prob)) # Flat prior?
         else:
-            if skymap_filepath is not None:
-                prob, distmu, distsigma, distnorm = hp.read_map(skymap_filepath, field=[0,1,2,3], verbose=False)
-            else:
-                prob, distmu, distsigma, distnorm = hp.read_map(eventlocalization.skymap_url.replace('.multiorder.fits','.fits.gz'), field=[0,1,2,3], verbose=False)
+            prob, distmu, distsigma, distnorm = read_flat_skymap(skymap_filepath or eventlocalization.skymap_url, distances=True)
 
     except Exception as e:
         logger.warning('Failed to read sky map for {}'.format(eventlocalization))

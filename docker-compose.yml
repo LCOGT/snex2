@@ -46,13 +46,16 @@ services:
             - SCIMMA_AUTH_USERNAME=${SCIMMA_AUTH_USERNAME}
             - SCIMMA_AUTH_PASSWORD=${SCIMMA_AUTH_PASSWORD}
             - HOPSKOTCH_GROUP_ID=${HOPSKOTCH_GROUP_ID}
+            - SAVE_TEST_ALERTS=${SAVE_TEST_ALERTS:-}
             - TM_TOKEN=${TM_TOKEN}
+            - GW_PROPOSAL=${GW_PROPOSAL:-}
             - HERMES_BASE_URL=${HERMES_BASE_URL}
             - HERMES_API_KEY=${HERMES_API_KEY}
             - SLACK_BOT_TOKEN=${SLACK_BOT_TOKEN}
         volumes:
             - ${SNEX_THUMBNAIL_PATH}:/snex2/data/thumbs/
             - ${SNEX_DATA_UPLOAD}:/snex2/data/WEB/
+            - ${SNEX_GW_CONFIG_PATH}:/snex2/gw/config/:ro
     snex2-gw-listener:
         image: lcogt/snex2:latest
         container_name: snex2-snex2-gw-listener-1
@@ -70,3 +73,7 @@ services:
             - SCIMMA_AUTH_USERNAME=${SCIMMA_AUTH_USERNAME}
             - SCIMMA_AUTH_PASSWORD=${SCIMMA_AUTH_PASSWORD}
             - HOPSKOTCH_GROUP_ID=${HOPSKOTCH_GROUP_ID}
+            - SAVE_TEST_ALERTS=${SAVE_TEST_ALERTS:-}
+            - LCO_API_KEY=${LCO_API_KEY}
+        volumes:
+            - ${SNEX_GW_CONFIG_PATH}:/snex2/gw/config/:ro

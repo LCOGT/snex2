@@ -117,9 +117,10 @@ app.layout = html.Div([
                                 id='template-checklist',
                                 options=[{'label': 'LCO', 'value': 'LCO'},
                                          {'label': 'SDSS', 'value': 'SDSS'},
-                                         {'label': 'PS1', 'value': 'PS1'}
+                                         {'label': 'PS1', 'value': 'PS1'},
+                                         {'label': 'DECam', 'value': 'DECam'}
                                 ],
-                                value=['LCO', 'SDSS', 'PS1'],
+                                value=['LCO', 'SDSS', 'PS1', 'DECam'],
                                 inputStyle={"margin-right": "5px", "margin-left": "5px"}
                             )
                         ],
@@ -187,7 +188,7 @@ def update_algorithm_value(selected_subtraction):
         Output('template-checklist', 'value'),
         [Input('subtracted-radio', 'value')])
 def update_template_value(selected_subtraction):
-    return ['LCO', 'SDSS', 'PS1']
+    return ['LCO', 'SDSS', 'PS1', 'DECam']
 
 @app.callback(
         Output('lightcurve-plot', 'figure'),

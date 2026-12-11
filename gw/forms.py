@@ -1,6 +1,8 @@
 from django import forms
-from crispy_forms.layout import Layout, Div, Row
+from django.conf import settings
+from crispy_forms.layout import Layout, Div
 from crispy_forms.helper import FormHelper
+from custom_code.scheduling import get_proposal_choices
 
 
 class GWGalaxyObservationForm(forms.Form):
@@ -11,6 +13,8 @@ class GWGalaxyObservationForm(forms.Form):
     ipp_value = forms.FloatField(min_value=0.5, max_value=2.0, label='IPP', initial=1.0)
     observation_mode = forms.ChoiceField(choices=(('NORMAL', 'Normal'), ('RAPID_RESPONSE', 'Rapid-Response'), ('TIME_CRITICAL', 'Time-Critical')), label='Observation Mode', initial=('RAPID_RESPONSE', 'Rapid-Response'))
     filters = forms.CharField(initial='g,i', label='Filters')
+    proposal = forms.ChoiceField(label='Proposal')
+    submit_to_treasuremap = forms.BooleanField(required=False, initial=False, label='Submit planned pointings to Treasure Map')
     instrument_type = forms.ChoiceField(
             choices=(('0M4-SCICAM-QHY600', '0.4 meter QHY'), 
                      ('1M0-SCICAM-SINISTRO', '1.0 meter Sinistro'), 
@@ -21,6 +25,8 @@ class GWGalaxyObservationForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['proposal'].choices = get_proposal_choices('LCO', 'IMAGING', settings.GW_PROPOSAL)
+        self.fields['proposal'].initial = settings.GW_PROPOSAL
         self.helper = FormHelper(self)
         self.helper.layout = Layout(
             self.layout(),
@@ -30,18 +36,7 @@ class GWGalaxyObservationForm(forms.Form):
     def layout(self):
 
         return Div(
-            Div(
-                Row('exposure_time'),
-                Row('epochs'),
-                Row('exposures_per_epoch'),
-                Row('filters'),
-                css_class='col-md-6'
-            ),
-            Div(
-                Row('ipp_value'),
-                Row('instrument_type'),
-                Row('observation_mode'),
-                css_class='col-md-6'
-            ),
+            Div('exposure_time', 'epochs', 'exposures_per_epoch', 'filters', css_class='col-md-6'),
+            Div('ipp_value', 'instrument_type', 'observation_mode', 'proposal', 'submit_to_treasuremap', css_class='col-md-6'),
         css_class='row g-2'
         )

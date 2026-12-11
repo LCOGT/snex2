@@ -1,0 +1,1 @@
+<img src="https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips={% if galaxy.dec > -30 %}CDS/P/PanSTARRS/DR1/color-z-zg-g{% else %}CDS/P/DSS2/color{% endif %}&width=200&height=200&fov=0.03&projection=TAN&ra={{ galaxy.ra }}&dec={{ galaxy.dec }}&format=jpg" width="200" height="200" loading="lazy" alt="{{ galaxy.catalog_objname }}">

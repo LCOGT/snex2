@@ -1,0 +1,21 @@
+{% extends "tom_nonlocalizedevents/nonlocalizedevent_detail.html" %}
+{% load gw_tags %}
+{% block content %}
+{{ block.super }}
+{% if user|has_gw_permissions %}
+<div class="card mb-3">
+  <div class="card-header">Galaxy Lists</div>
+  <ul class="list-group list-group-flush">
+    {% for sequence in sequences %}
+    <li class="list-group-item">
+      Update {{ sequence.sequence_id }}:
+      <a href="{% url 'nonlocalizedevents-galaxies' sequence.id %}">Galaxy List</a> |
+      <a href="{% url 'nonlocalizedevents-sequence-images' sequence.id %}">Galaxy Observations</a>
+    </li>
+    {% empty %}
+    <li class="list-group-item">No updates yet.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

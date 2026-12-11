@@ -849,6 +849,12 @@ def active_observation_ids(user, completed_only=False):
     return list(viewable.values_list('id', flat=True))
 
 
+def selected_proposals(request):
+    if 'proposal_filter' in request.GET:
+        request.session['scheduling_proposals'] = request.GET.getlist('proposal')
+    return request.session.get('scheduling_proposals', [])
+
+
 class CustomObservationListView(ObservationListView):
 
     def _active_observation_ids(self):
@@ -862,7 +868,7 @@ class CustomObservationListView(ObservationListView):
         DynamicCadences that the user has permission to view
         """
         queryset = ObservationRecord.objects.filter(id__in=self._active_observation_ids())
-        proposals = self.request.GET.getlist('proposal')
+        proposals = selected_proposals(self.request)
         if proposals:
             queryset = queryset.filter(parameters__proposal__in=proposals)
         return queryset
@@ -873,7 +879,7 @@ class CustomObservationListView(ObservationListView):
             .exclude(parameters__proposal__isnull=True) \
             .values_list('parameters__proposal', flat=True)
         context['available_proposals'] = sorted(set(p for p in proposals if p))
-        context['selected_proposals'] = self.request.GET.getlist('proposal')
+        context['selected_proposals'] = selected_proposals(self.request)
         return context
 
 
@@ -897,7 +903,7 @@ class ObservationListExtrasView(ListView):
         Get all active cadences and order their observation records in order of IPP or urgency
         """
         val = self.kwargs['key']
-        proposals = self.request.GET.getlist('proposal')
+        proposals = selected_proposals(self.request)
 
         if val == 'ipp':
             obsrecords = ObservationRecord.objects.filter(id__in=self._active_observation_ids_for_extras())
@@ -924,7 +930,7 @@ class ObservationListExtrasView(ListView):
             .exclude(parameters__proposal__isnull=True) \
             .values_list('parameters__proposal', flat=True)
         context['available_proposals'] = sorted(set(p for p in proposals if p))
-        context['selected_proposals'] = self.request.GET.getlist('proposal')
+        context['selected_proposals'] = selected_proposals(self.request)
         return context
 
 
