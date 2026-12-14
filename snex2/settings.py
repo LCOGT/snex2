@@ -368,6 +368,8 @@ PROPOSAL_ROLLOVERS = [
     {'old_id': 'KEY2023B-002', 'new_id': 'KEY2026B-003', 'semester_start': '2026-08-01'},
 ]
 
+GW_PROPOSAL = os.getenv('GW_PROPOSAL') or 'KEY2020B-001'
+
 
 DATA_PRODUCT_TYPES = {
     'photometry': ('photometry', 'Photometry'),
@@ -467,7 +469,7 @@ PLOTLY_COMPONENTS = [
 
 HERMES_API_URL = os.getenv('HERMES_API_URL', 'https://hermes.lco.global')
 
-SAVE_TEST_ALERTS = False
+SAVE_TEST_ALERTS = os.getenv('SAVE_TEST_ALERTS', '').lower() in ('1', 'true', 'yes')
 
 ALERT_STREAMS = [
     {

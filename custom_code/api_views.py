@@ -18,7 +18,7 @@ from tom_targets.api_views import TargetViewSet
 from tom_targets.models import Target, TargetName
 from tom_targets.permissions import targets_for_user
 
-from custom_code.filters import SNExPhotometryFilter
+from custom_code.filters import SNExPhotometryFilter, SNExTargetFilterSet
 from custom_code.processors.data_processor import merge_into_observation, run_custom_data_processor
 from custom_code.processors.spectroscopy_processor import SpecProcessor
 from custom_code.scheduling import save_comments
@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 class SNExTargetViewSet(TargetViewSet):
     serializer_class = SNExTargetSerializer
+    filterset_class = SNExTargetFilterSet
 
     def get_serializer(self, *args, **kwargs):
         self._serializer = super().get_serializer(*args, **kwargs)
@@ -141,7 +142,7 @@ class SNExDataProductViewSet(DataProductViewSet):
                             status=status.HTTP_400_BAD_REQUEST)
         if existing and not targets_for_user(request.user, Target.objects.filter(pk=existing.target_id), 'change_target').exists():
             return Response({'product_id': f'You do not have access to {product_id}.'}, status=status.HTTP_403_FORBIDDEN)
-        if raw and existing:
+        if raw and existing and not image:
             return Response({'id': existing.id, 'product_id': product_id, 'already_posted': True,
                              'already_reduced': any(datums.exists() for datums in dataproduct_datums(existing))}, status=status.HTTP_200_OK)
 

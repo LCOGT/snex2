@@ -1,0 +1,76 @@
+{% load gw_tags custom_code_tags %}
+{% if images %}
+<tbody>
+  <tr>
+    <td>
+      {% with target_id=galaxy|get_target_id %}
+      {% if target_id %}<a href="{% url 'targets:detail' target_id %}">{{ galaxy.catalog_objname }}</a>{% else %}{{ galaxy.catalog_objname }}{% endif %}
+      {% endwith %}
+    </td>
+    <td>{{ galaxy.score|floatformat:4 }}</td>
+    <td>{{ galaxy.ra|floatformat:4 }}<br>{{ galaxy.dec|floatformat:4 }}</td>
+    <td>{% if galaxy.dist %}{{ galaxy.dist|floatformat:0 }} Mpc{% endif %}</td>
+    <td></td>
+  </tr>
+  {% for image in images %}
+  <tr>
+    <td style="border-top: none;"></td>
+    <td style="border-top: none;" colspan="3" class="small">
+      <b>{{ image.obsdate|date:"Y-m-d H:i" }} UTC</b><br>
+      {{ image.filter }}{% if image.exposure_time %}, {{ image.exposure_time|floatformat:0 }} s{% endif %}<br>
+      {% if image.telescope %}{{ image.telescope }} {{ image.instrument }}<br>{% endif %}
+      {% if image.template_source %}Template: {{ image.template_source }}<br>{% endif %}
+      {% if image.coverage is not None %}Coverage {{ image.coverage|floatformat:2 }}{% if image.badness is not None %}, badness {{ image.badness|floatformat:2 }}{% endif %}<br>{% endif %}
+      {% if image.poor %}<span class="text-danger">Poor subtraction</span><br>{% endif %}
+    </td>
+    <td style="border-top: none;">
+      {% if image.triplet_id %}
+      <div style="max-width: 900px;">
+        <div class="d-flex text-center small fw-bold">
+          <span class="w-100">Science</span>
+          <span class="w-100">Template{% if image.template_source %} ({{ image.template_source }}){% endif %}</span>
+          <span class="w-100">Difference</span>
+        </div>
+        <div style="position: relative;">
+          <img src="{% url 'gw-galaxy-triplet' image.triplet_id %}" loading="lazy" style="width: 100%; display: block;">
+          {% for candidate in image.candidates %}
+          {% for marker in candidate.markers %}
+          <span title="{{ candidate.number }}: {{ candidate.mag|floatformat:2 }} mag" style="position: absolute; left: {{ marker.left|floatformat:2 }}%; top: {{ marker.top|floatformat:2 }}%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid #e8590c; border-radius: 50%;"></span>
+          <span style="position: absolute; left: {{ marker.left|floatformat:2 }}%; top: {{ marker.top|floatformat:2 }}%; margin: -24px 0 0 8px; color: #e8590c; font-size: 11px; font-weight: bold;">{{ candidate.number }}</span>
+          {% endfor %}
+          {% endfor %}
+        </div>
+        {% if image.size_arcmin %}<div class="small text-muted text-end">{{ image.size_arcmin|floatformat:1 }}&prime; &times; {{ image.size_arcmin|floatformat:1 }}&prime;</div>{% endif %}
+        {% if image.candidates %}
+        <div class="d-flex align-items-start small">
+          <span role="button" class="fw-bold text-nowrap pe-3" style="padding-top: 0.25rem; user-select: none;"
+                onclick="var table = this.nextElementSibling; table.classList.toggle('d-none'); this.querySelector('.twisty').innerHTML = table.classList.contains('d-none') ? '&#9656;' : '&#9662;';"><span class="twisty">&#9662;</span> Sources Found ({{ image.candidates|length }})</span>
+        <table class="table table-sm small mb-0">
+          <thead><tr><th>#</th><th>RA</th><th>Dec</th><th>Mag</th><th>S/N</th><th>Offset</th><th></th></tr></thead>
+          <tbody>
+          {% for candidate in image.candidates %}
+            <tr>
+              <td>{{ candidate.number }}</td>
+              <td>{{ candidate.ra|floatformat:5 }}</td>
+              <td>{{ candidate.dec|floatformat:5 }}</td>
+              <td>{% if candidate.mag is not None %}{{ candidate.mag|floatformat:2 }} &plusmn; {{ candidate.error|floatformat:2 }}{% endif %}</td>
+              <td>{{ candidate.snr|floatformat:1 }}</td>
+              <td>{{ candidate.offset|floatformat:1 }}&Prime;</td>
+              <td><a href="{% url 'create-target' %}?name={{ galaxy.catalog_objname|urlencode }}-C{{ candidate.number }}&ra={{ candidate.ra }}&dec={{ candidate.dec }}&type=SIDEREAL" target="_blank">Create target</a></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        </div>
+        {% else %}
+        <div class="small fw-bold">No Sources Found</div>
+        {% endif %}
+      </div>
+      {% else %}
+      {% plot_galaxy_image image galaxy %}
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</tbody>
+{% endif %}

@@ -1,5 +1,6 @@
 from custom_code.models import TNSTarget
 from tom_dataproducts.models import PhotometryReducedDatum
+from tom_targets.filters import TargetFilterSet
 import django_filters
 from django.db.models import Q
 from astropy.time import Time
@@ -15,6 +16,10 @@ class SNExPhotometryFilter(django_filters.rest_framework.FilterSet):
     class Meta:
         model = PhotometryReducedDatum
         fields = ['target__id', 'source_name', 'bandpass', 'reduction_version']
+
+
+class SNExTargetFilterSet(TargetFilterSet):
+    modified_after = django_filters.IsoDateTimeFilter(field_name='modified', lookup_expr='gt')
 
 
 class TNSTargetForm(forms.Form): 

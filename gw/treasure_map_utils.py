@@ -5,7 +5,7 @@ import requests
 logger = logging.getLogger(__name__)
 
 TM_TOKEN = os.getenv('TM_TOKEN', '')
-TM_API_URL = 'https://treasuremap.space/api/v1'
+TM_API_URL = os.getenv('TM_API_URL', 'https://treasuremap.space/api/v1').rstrip('/')
 INSTRUMENT_NAMES = {'0M4-SCICAM-QHY600': 'QHY',
                     '1M0-SCICAM-SINISTRO': 'Sinistro',
                     '2M0-SCICAM-MUSCAT': 'MuSCAT',
@@ -60,12 +60,14 @@ def submit_tm_pointings(sequence, pointings):
     try:
         result = tm_request('POST', '/pointings', json=tm_planned_report)
     except requests.RequestException as e:
-        logger.error(f'Submitting pointings to Treasure Map failed: {e}')
+        detail = e.response.text if e.response is not None else ''
+        logger.error(f'Submitting pointings to Treasure Map failed: {e} {detail}')
         return False
 
     if result.get('ERRORS'):
         logger.error(f'Treasure Map rejected pointings: {result["ERRORS"]}')
     if result.get('WARNINGS'):
         logger.warning(f'Treasure Map warnings: {result["WARNINGS"]}')
+    logger.info(f'Treasure Map pointing ids for {sequence.nonlocalizedevent.event_id}: {result.get("pointing_ids")}')
 
     return not result.get('ERRORS')

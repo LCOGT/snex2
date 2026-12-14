@@ -6,10 +6,11 @@
 {% endblock %}
 {% block content %}
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="https://aladin.cds.unistra.fr/AladinLite/api/v3/latest/aladin.js" charset="utf-8"></script>
 <nav class="navbar navbar-expand-md fixed-top fixed-top-2">
   <div class="collapse navbar-collapse" id="targetInfo">
     <div class="col-md-6">
-      <h3>Galaxy List for {{ superevent_id }}</h3>
+      <h3>Galaxy List for <a class="heading-link" href="{% url 'nonlocalizedevents:detail' sequence.nonlocalizedevent.id %}">{{ superevent_id }}</a></h3>
     </div>
     <div class="col-md-6">
       {% event_info sequence %}
@@ -19,7 +20,7 @@
 {% if user|has_gw_permissions %}
 <div class="row">
   <div class="col-md-6">
-    <span class="float-start">{% crispy obs_form %}</span>
+    {% crispy obs_form %}
   </div>
   <div class="col-md-6" id="btn-div">
     <div class="row">
@@ -39,6 +40,12 @@
   <div class="col-md-6">
     {% bootstrap_pagination page_obj extra=request.GET.urlencode %}
     <span class="float-start">{{ galaxy_count }} Galaxies &nbsp;</span>
+  </div>
+  <div class="col-md-6">
+    <span class="float-end">
+      <a href="{% url 'nonlocalizedevents:detail' sequence.nonlocalizedevent.id %}">View this SuperEvent</a> |
+      <a href="{% url 'nonlocalizedevents-sequence-images' sequence.id %}">Galaxy Observations</a>
+    </span>
   </div>
 </div>
 <table class="table">
@@ -63,12 +70,8 @@
       </td>
       <td>{{ galaxy.catalog_objname }}<br>
 	{% if galaxy|get_target_id %}
-	  <span><a href="{% url 'targets:detail' galaxy|get_target_id %}">Target Created and Observations Requested</a></span><br>
-          {% if galaxy|has_images:request.user %}
-	  <span>Images Have Been Taken</span>
-	  {% else %}
-	  <span>No Images Yet</span>
-	  {% endif %}
+	  <span><a href="{% url 'targets:detail' galaxy|get_target_id %}">Target Created</a></span><br>
+	  <span hx-get="{% url 'gw-galaxy-image-status' galaxy.id %}" hx-trigger="intersect once">Checking for images...</span>
 	{% else %}
 	  <span>Observations Not Triggered</span>
 	{% endif %}
@@ -77,9 +80,9 @@
       <td>{{ galaxy.ra|floatformat:4 }}</td>
       <td>{{ galaxy.dec|floatformat:4 }}</td>
       <td>{{ galaxy.dist|floatformat:0 }} Mpc</td>
-      <td>{% airmass_collapse galaxy %}</td>
+      <td hx-get="{% url 'gw-galaxy-visibility' galaxy.id %}" hx-trigger="intersect once">Loading visibility...</td>
       <td style="border-top:none;">
-        <div id="aladin-{{ galaxy.id }}" style="display: inline-block;">{% aladin_collapse galaxy %}</div>
+        {% include 'gw/partials/galaxy_cutout.html' %}
       </td>
     </tr>
   {% endfor %}

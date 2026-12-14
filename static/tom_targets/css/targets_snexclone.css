@@ -82,3 +82,14 @@ max-width: 83.3333%;
     border: none;
   }
 }
+.fixed-top-2 .heading-link {
+  color: inherit;
+  font-size: inherit;
+  padding: 0;
+  text-decoration: none;
+}
+
+.fixed-top-2 .heading-link:hover {
+  color: #9fd3ff;
+  text-decoration: underline;
+}

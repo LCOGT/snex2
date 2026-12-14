@@ -21,6 +21,7 @@ from tom_dataproducts.forms import DataShareForm
 from tom_dataproducts.templatetags.dataproduct_extras import dataproduct_list_for_target
 from tom_observations.models import ObservationRecord, ObservationGroup
 from tom_common.hooks import run_hook
+from gw.models import GWFollowupGalaxy
 
 from astroplan import Observer, FixedTarget, time_grid_from_range, moon_illumination
 import datetime
@@ -508,10 +509,19 @@ def target_data_with_user(context, target):
     Displays the data of a target.
     """
     user = context['request'].user
+    galaxy = None
+    sequence = None
+    if target.gwfollowupgalaxy_id is not None:
+        galaxy = GWFollowupGalaxy.objects.select_related('eventlocalization__nonlocalizedevent').filter(
+            id=int(target.gwfollowupgalaxy_id)).first()
+        if galaxy:
+            sequence = galaxy.eventlocalization.sequences.order_by('-sequence_id').first()
     return {
         'target': target,
         'user': user,
-        'sharing': getattr(settings, 'DATA_SHARING', None)
+        'sharing': getattr(settings, 'DATA_SHARING', None),
+        'gw_galaxy': galaxy,
+        'gw_sequence': sequence
     }
 
 
@@ -1146,7 +1156,6 @@ def get_scheduling_form(observation, user_id, start, requested_str):
     facility = observation.facility 
     obsgroup = observation.observationgroup_set.first()
     target = Target.objects.get(pk=observation.target.id)
-    target_names = smart_name_list(observation.target)
 
     content_type = ContentType.objects.get_for_model(ObservationGroup)
     comment = Comment.objects.filter(
@@ -1234,7 +1243,6 @@ def get_scheduling_form(observation, user_id, start, requested_str):
                            'target': target,
                            'classification': target.classification,
                            'redshift': target.redshift,
-                           'names': target_names,
                            'facility': facility,
                            'proposal': parameter.get('proposal', ''),
                            'proposal_name': prop_choices.get(parameter.get('proposal')),
@@ -1308,7 +1316,6 @@ def get_scheduling_form(observation, user_id, start, requested_str):
         parameters.append({'observation_id': observation.id,
                            'obsgroup_id': obsgroup.id,
                            'target': target,
-                           'names': target_names,
                            'facility': facility,
                            'proposal':  parameter.get('proposal', ''),
                            'proposal_name': prop_choices.get(parameter.get('proposal')),
