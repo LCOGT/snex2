@@ -261,7 +261,7 @@
 <script>
 window.addEventListener('load', function () {
   const script = document.createElement('script');
-  script.src = '//aladin.cds.unistra.fr/AladinLite/api/v3/3.8.2/aladin.js';
+  script.src = '//aladin.cds.unistra.fr/AladinLite/api/v3/latest/aladin.js';
   script.onload = function () {
     document.body.appendChild(Object.assign(document.createElement('script'), {src: '{% static 'tom_targets/js/aladin_finderchart.js' %}'}));
   };

@@ -1,3 +1,4 @@
+import json
 from django.contrib.auth.models import Group
 from django import template
 from plotly import offline
@@ -30,6 +31,23 @@ def has_gw_permissions(user):
     return False
 
 
+def credible_region_moc(localization, probability=0.9):
+    tiles = list(localization.tiles.values_list('tile', 'probdensity'))
+    if not tiles:
+        return {}
+    lowers = np.array([tile.lower for tile, _ in tiles], dtype=np.int64)
+    widths = np.array([tile.upper - tile.lower for tile, _ in tiles], dtype=np.int64)
+    orders = np.round(29 - np.log2(widths) / 2).astype(int)
+    densities = np.array([probdensity for _, probdensity in tiles])
+    probs = densities * widths * 4 * np.pi / (12 * 4.0 ** 29)
+    ranked = np.argsort(densities)[::-1]
+    count = np.searchsorted(np.cumsum(probs[ranked]), probability) + 1
+    moc = {}
+    for i in ranked[:count]:
+        moc.setdefault(str(orders[i]), []).append(int(lowers[i] // widths[i]))
+    return moc
+
+
 @register.inclusion_tag('gw/partials/galaxy_aladin_skymap.html')
 def galaxy_distribution(galaxies):
     galaxy_list = []
@@ -42,7 +60,9 @@ def galaxy_distribution(galaxies):
              'score': galaxy.score}
         )
 
-    context = {'targets': galaxy_list}
+    localization = galaxies[0].eventlocalization if galaxies else None
+    context = {'targets': json.dumps(galaxy_list),
+               'credible_region': json.dumps(credible_region_moc(localization) if localization else {})}
     return context
 
 

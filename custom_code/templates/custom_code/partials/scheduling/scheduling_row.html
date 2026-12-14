@@ -3,7 +3,7 @@
 <div class="card scheduling-row mb-3{% if 'SUPA202' in parameter.proposal %} pessto-card{% elif parameter.proposal == 'LCO2022A-013' %} dlt40-card{% endif %}"{% if 'SUPA202' in parameter.proposal or parameter.proposal == 'LCO2022A-013' %} style="display: none;"{% endif %}>
   <div class="card-header d-flex align-items-center flex-wrap">
     <div style="flex: 1 1 0; min-width: 0;">
-      <a href="{% url 'tom_targets:detail' parameter.target.id %}" target="_blank" class="h5 mb-0">{{ parameter.names|join:", " }}</a>
+      <a href="{% url 'tom_targets:detail' parameter.target.id %}" target="_blank" class="h5 mb-0">{{ parameter.target.name }}</a>
       <span class="text-muted ms-2">{{ parameter.target.classification }}{% if parameter.target.redshift %} &middot; z={{ parameter.target.redshift|strip_trailing_zeros }}{% endif %}</span>
     </div>
     <div class="text-center px-3" style="font-size: 1.3rem; font-weight: 500;">

@@ -11,75 +11,29 @@
   </div>
 </nav>
 <div class="row" style="align-items: baseline;">
-  <input type="checkbox" id="checkbox-mock" onclick='toggleMockEvents()'>
-  <label for="checkbox-mock">Toggle Mock Event Display</label>
+  <input type="checkbox" id="checkbox-mock" name="prefix" value="S" {% if request.GET.prefix == 'S' %}checked{% endif %}
+         hx-get="{% url 'nonlocalizedevents:index' %}" hx-target="#event-table" hx-swap="outerHTML" hx-include="[name='query']">
+  <label for="checkbox-mock">Hide mock (MS) events</label>
 </div>
 {% if user|has_gw_permissions %}
-  {% if object_list %}
-    <table class="table">
-        <thead>
-        <tr>
-	    <th scope="col">Event Type</th>
-            <th scope="col">Detail Page</th>
-	    <th scope="col">State</th>
-	    <th scope="col">Updated (in SNEx)</th>
-	    <th scope="col">Created (in SNEx)</th>
-            <th scope="col">GraceDB</th>
-            <th scope="col">Treasure Map</th>
-        </tr>
-        <thead>
-        <tbody>
-        {% for event in object_list %}
-	{% if event.event_id|first == 'M' %}
-        <tr class="row-mock">
-	{% else %}
-	<tr>
-	{% endif %}
-            <td>{{ event.event_type }}</td>
-            <td scope="row">
-  	      <b>{{ event.event_id }}</b>
-	      <a href="{% url 'nonlocalizedevents:detail' event.id %}"> (Event Details)</a><br>
-	      <span>(Galaxy List for Update
-	      {% for sequence in event.sequences.all %}
-	      <a href="{% url 'nonlocalizedevents-galaxies' sequence.id %}"> {{ sequence.sequence_id }} </a>
-	      {% endfor %}
-	      )</span><br>
-      	      <span>(Galaxy Observations for Update
-	      {% for sequence in event.sequences.all %}
-	      <a href="{% url 'nonlocalizedevents-sequence-images' sequence.id %}"> {{ sequence.sequence_id }} </a>
-	      {% endfor %}
-	      )</span><br>
-            </td>
-	    <td>{{ event.state }}</td>
-	    <td>{{ event.modified | timesince }}</td>
-	    <td>{{ event.created | timesince }}</td>
-            <td>
-              <a href="{{ event.gracedb_url }}">{{ event.event_id }}</a>
-          </td>
-          <td>
-              <a href="{{ event.treasuremap_url }}">{{ event.event_id }}</a>
-          </td>
-        </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-  {% else %}
-      <p>Nonlocalized events from the alert stream listener will be added here.</p>
-  {% endif %}
+  <form method="post" action="{% url 'ingest-gw-event' %}" class="row g-2 align-items-center mb-3"
+        onsubmit="this.querySelector('button[type=submit]').disabled = true; document.getElementById('ingest-status').classList.remove('d-none');">
+    {% csrf_token %}
+    <div class="col-auto">
+      <input type="search" name="query" size="45" value="{{ request.GET.query }}" class="form-control" placeholder="Search or add a GraceDB ID, e.g. S230518h" required
+             hx-get="{% url 'nonlocalizedevents:index' %}" hx-trigger="input changed delay:300ms, search" hx-target="#event-table" hx-swap="outerHTML"
+             hx-include="[name='prefix']">
+    </div>
+    <div class="col-auto">
+      <button type="submit" class="btn btn-primary">Add Event</button>
+    </div>
+    <div class="col-auto d-none" id="ingest-status">
+      <span class="spinner-border spinner-border-sm" role="status"></span>
+      Importing skymaps from GraceDB and building the galaxy list. This can take a minute or two.
+    </div>
+  </form>
+  {% include 'tom_nonlocalizedevents/partials/nonlocalizedevent_table_partial.html' %}
 {% else %}
     <p>Sorry, you don't have permission to view this page.</p>
 {% endif %}
-<script>
-function toggleMockEvents() {
-  var toggleCheck = document.getElementById('checkbox-mock');
-  var mockRows = document.getElementsByClassName('row-mock');
-  for (var i=0; i<mockRows.length; i++) {
-    if (toggleCheck.checked) {
-      mockRows[i].style.display = 'none';
-    } else {
-      mockRows[i].style.display = 'table-row';
-    }
-  }
-}
-</script>
 {% endblock content %}
