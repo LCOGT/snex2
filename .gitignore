@@ -115,3 +115,6 @@ db_data
 .DS_STORE
 
 _static
+.devenv
+.direnv
+.pre-commit-config.yaml

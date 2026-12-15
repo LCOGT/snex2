@@ -1,0 +1,14 @@
+# Ignore everything
+*
+
+# Allow specific folders using negation. For example:
+!./pyproject.toml
+!./uv.lock
+!./manage.py
+!./run.sh
+!./README.md
+!./templates/
+!./static/
+!./snex2/
+!./gw/
+!./custom_code/

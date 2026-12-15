@@ -1,0 +1,149 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/master-standalone/deployment-apps-v1.json
+apiVersion: apps/v1
+kind: Deployment
+metadata: # kpt-merge: /example
+  # Name will be used as the value for the `app.kubernetes.io/component`
+  # selector label and updated automatically by `kpt fn render`.
+  # So no need to set those manually.
+  name: server
+  labels:
+    app.kubernetes.io/component: server
+  annotations:
+    internal.kpt.dev/upstream-identifier: 'apps|Deployment|default|example'
+spec:
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: server
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: server
+    spec:
+      containers:
+        - name: default
+          image: "snex"
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: SNEX2_DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: SNEX2_DB_HOST
+            - name: SNEX2_DB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: SNEX2_DB_PORT
+            - name: SNEX2_DB_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: SNEX2_DB_USER
+            - name: SNEX2_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: env-postgres
+                  key: SNEX2_DB_PASSWORD
+            - name: SNEX2_DB_BACKEND
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: SNEX2_DB_BACKEND
+            - name: LCO_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: env-obs-portal
+                  key: LCO_API_KEY
+            - name: GEMINI_EMAIL
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: GEMINI_EMAIL
+            - name: GEMINI_SOUTH_PROGRAMID
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: GEMINI_SOUTH_PROGRAMID
+            - name: GEMINI_SOUTH_SERVER
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: GEMINI_SOUTH_SERVER
+            - name: GEMINI_SOUTH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: env-gemini
+                  key: GEMINI_SOUTH_PASSWORD
+            - name: GEMINI_NORTH_PROGRAMID
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: GEMINI_NORTH_PROGRAMID
+            - name: GEMINI_NORTH_SERVER
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: GEMINI_NORTH_SERVER
+            - name: GEMINI_NORTH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: env-gemini
+                  key: GEMINI_NORTH_PASSWORD
+            - name: SNEX_EMAIL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: env-email
+                  key: SNEX_EMAIL_PASSWORD
+            - name: TNS_APIID
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: TNS_APIID
+            - name: TNS_APIKEY
+              valueFrom:
+                secretKeyRef:
+                  name: env-tns
+                  key: TNS_APIKEY
+            - name: TNS_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: TNS_BASE_URL
+            - name: SCIMMA_AUTH_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: SCIMMA_AUTH_USERNAME
+            - name: SCIMMA_AUTH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: env-scimma
+                  key: SCIMMA_AUTH_PASSWORD
+            - name: HOPSKOTCH_GROUP_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: HOPSKOTCH_GROUP_ID
+            - name: TM_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: env-treasuremap
+                  key: TM_TOKEN
+            - name: HERMES_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: env
+                  key: HERMES_BASE_URL
+            - name: HERMES_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: env-hermes
+                  key: HERMES_API_KEY
+            - name: SLACK_BOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: env-slack
+                  key: SLACK_BOT_TOKEN

@@ -1,0 +1,64 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: snex
+    includeSelectors: true
+    includeTemplates: true
+
+resources:
+  - ./deploy-server/
+  - ./deploy-listener/
+  - ./svc-server/
+
+
+# Environment variables can be set using the following configmaps/secrets.
+
+configMapGenerator:
+  - name: env
+    literals:
+      - SNEX2_DB_HOST=postgres
+      - SNEX2_DB_PORT=5432
+      - SNEX2_DB_USER=snex
+      - SNEX2_DB_BACKEND=postgres
+      - GEMINI_EMAIL=changeme
+      - GEMINI_SOUTH_PROGRAMID=changeme
+      - GEMINI_SOUTH_SERVER=changeme
+      - GEMINI_NORTH_PROGRAMID=changeme
+      - GEMINI_NORTH_SERVER=changeme
+      - TNS_APIID=changeme
+      - TNS_BASE_URL=changeme
+      - SCIMMA_AUTH_USERNAME=changeme
+      - HOPSKOTCH_GROUP_ID=changeme
+      - HERMES_BASE_URL=changeme
+
+secretGenerator:
+  - name: env-postgres
+    literals:
+      - SNEX2_DB_PASSWORD=changeme
+  - name: env-obs-portal
+    literals:
+      - LCO_API_KEY=changeme
+  - name: env-gemini
+    literals:
+      - GEMINI_SOUTH_PASSWORD=changeme
+      - GEMINI_NORTH_PASSWORD=changeme
+  - name: env-email
+    literals:
+      - SNEX_EMAIL_PASSWORD=changeme
+  - name: env-tns
+    literals:
+      - TNS_APIKEY=changeme
+  - name: env-scimma
+    literals:
+      - SCIMMA_AUTH_PASSWORD=changeme
+  - name: env-treasuremap
+    literals:
+      - TM_TOKEN=changeme
+  - name: env-hermes
+    literals:
+      - HERMES_API_KEY=changeme
+  - name: env-slack
+    literals:
+      - SLACK_BOT_TOKEN=changeme
