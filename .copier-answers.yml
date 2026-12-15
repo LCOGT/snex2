@@ -1,5 +1,5 @@
 # Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
-_commit: v2.3.3
+_commit: v2.4.0
 _src_path: gh:LCOGT/k8s-application-copier-template
 app_description: Supernova Exchange
 app_name: snex

@@ -9,9 +9,8 @@ on:
       - "k8s/base/**"
       - "!k8s/base/components/ghcr-images/**"
     branches:
-      - "**"
-      - "!dependabot/**"
-      - "!chore/k8s-update-images-component/**"
+      - "dev"
+      - "test-container/**"
 
   workflow_dispatch:
 
