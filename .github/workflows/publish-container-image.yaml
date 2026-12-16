@@ -161,12 +161,37 @@ jobs:
             --annotation-file "$tmp/annotations.json" \
             "ghcr.io/${GITHUB_REPOSITORY,,}/k8s/base:$DOCKER_METADATA_OUTPUT_TAGS" ./:application/vnd.oci.image.layer.v1.tar+gzip
 
-      - name: Create a PR to merge the Component into the default branch
+      - name: Upload GHCR Images Kustomize Component
         if: github.event_name == 'release'
+        uses: actions/upload-artifact@v8
+        with:
+          name: kustomize-ghcr-images-component
+          path: k8s/base/components/ghcr-images/
+          retention-days: 1
+
+  release-pr:
+    needs: publish
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: build-container-image-release-pr
+
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Download GHCR Images Kustomize Component
+        uses: actions/download-artifact@v8
+        with:
+          name: kustomize-ghcr-images-component
+          path: k8s/base/components/ghcr-images/
+
+      - name: Create a PR to merge the Component into the default branch
         env:
           actorName: ${{ format('{0}', github.actor) }}
           actorEmail: ${{ format('{1}+{0}@users.noreply.github.com', github.actor, github.actor_id) }}
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN_OCTOPILOT }}
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN_OCTOPILOT ||  secrets.GITHUB_TOKEN }}
           commitTitle: ${{ steps.commitInfo.outputs.title || 'update container images kustomize component' }}
           commitBody: ${{ steps.commitInfo.outputs.body || '' }}
         run: |-
