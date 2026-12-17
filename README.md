@@ -42,7 +42,7 @@ conda create -n snex2 python=3.11
 conda activate snex2
 ```
 
-Then install and set up SNEx. Our package management is though uv, so install uv into your environment first
+Then install and set up SNEx. Our package management is through uv, so install uv into your environment first:
 ```bash
 pip install uv
 uv pip install -e ".[dev]"
@@ -59,7 +59,11 @@ Open [http://localhost:8889](http://localhost:8889).
 
 ### Optional environment variables
 
- Add the ones you need to the `.env` created automatically with your secret key.
+Add the ones you need to the `.env` file that has your secret key, one per line, with `export` and the value in single quotes:
+```bash
+export LCO_API_KEY='your-token'
+```
+
 | Variable | Used for | Format |
 | --- | --- | --- |
 | `SNEX2_DEBUG` | Debug mode with full error pages, bare metal only | `1`, or blank for off |
@@ -93,14 +97,14 @@ for name in settings.DEFAULT_GROUPS:
 ```bash
 docker compose down
 ```
-This removes the containers but keeps the database, including after closing the terminal or restarting the computer. To start again, open 
+This removes the containers but keeps the database, including after closing the terminal or restarting the computer. To start again, open Docker, then from the `snex2` directory:
 
-Docker, then from the `snex2` directory:
 - Fully dockerized:
   ```bash
   docker compose up -d
   ```
-After pulling new code, add `--build` 
+
+  After pulling new code, run `docker compose up -d --build`.
 
 - Bare metal, after activating your environment (`source .venv/bin/activate` or `conda activate snex2`):
   ```bash
@@ -109,7 +113,14 @@ After pulling new code, add `--build`
   python manage.py runserver 8889
   ```
 
-New code should display immediately, but if it doesn't, try  `python manage.py migrate` if making database changes, `python manage.py collectstatic --noinput` if updating templates, then `runserver` .
+  After pulling new code, run these before `runserver`:
+  ```bash
+  uv pip install -e ".[dev]"
+  python manage.py migrate
+  python manage.py collectstatic --noinput
+  ```
+
+  While `runserver` is running, Python and template changes show up on their own. Rerun `collectstatic` after changing CSS, JavaScript or images, and `migrate` after changing models.
 
 ### Start over from a fresh database
 
