@@ -5,16 +5,25 @@ services:
         network_mode: bridge
         environment:
             POSTGRES_DB: "snex2"
-            POSTGRES_PASSWORD: "${SNEX2_DB_PASSWORD}"
-            POSTGRES_USER: "${SNEX2_DB_USER}"
+            POSTGRES_PASSWORD: "${SNEX2_DB_PASSWORD:-snex2}"
+            POSTGRES_USER: "${SNEX2_DB_USER:-snex2}"
         volumes:
-            - ${SNEX2_DB_DATA_PATH}:/var/lib/postgresql/data
+            - ${SNEX2_DB_DATA_PATH:-snex2-db-data}:/var/lib/postgresql/data
         ports:
             - 5435:5432
+        healthcheck:
+            test: [ "CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+            interval: 5s
+            timeout: 5s
+            retries: 60
     snex2:
         image: lcogt/snex2:latest
+        build: .
         container_name: snex2-snex2-1
         network_mode: bridge
+        depends_on:
+            snex2-db:
+                condition: service_healthy
         links:
             - "snex2-db:snex2-db"
         ports:
@@ -28,9 +37,10 @@ services:
         environment:
             - SNEX2_DB_HOST=snex2-db
             - SNEX2_DB_PORT=5432
-            - SNEX2_DB_USER=${SNEX2_DB_USER}
-            - SNEX2_DB_PASSWORD=${SNEX2_DB_PASSWORD}
+            - SNEX2_DB_USER=${SNEX2_DB_USER:-snex2}
+            - SNEX2_DB_PASSWORD=${SNEX2_DB_PASSWORD:-snex2}
             - SNEX2_DB_BACKEND=postgres
+            - SNEX2_SECRET_KEY=${SNEX2_SECRET_KEY:?see the README}
             - LCO_API_KEY=${LCO_API_KEY}
             - GEMINI_EMAIL=${SNEX2_GEMINI_EMAIL}
             - GEMINI_SOUTH_PROGRAMID=${SNEX2_GEMINI_SOUTH_PROGRAMID}
@@ -53,13 +63,16 @@ services:
             - HERMES_API_KEY=${HERMES_API_KEY}
             - SLACK_BOT_TOKEN=${SLACK_BOT_TOKEN}
         volumes:
-            - ${SNEX_THUMBNAIL_PATH}:/snex2/data/thumbs/
-            - ${SNEX_DATA_UPLOAD}:/snex2/data/WEB/
-            - ${SNEX_GW_CONFIG_PATH}:/snex2/gw/config/:ro
+            - ${SNEX_THUMBNAIL_PATH:-./data/thumbs}:/snex2/data/thumbs/
+            - ${SNEX_DATA_UPLOAD:-./data/WEB}:/snex2/data/WEB/
+            - ${SNEX_GW_CONFIG_PATH:-./gw/config}:/snex2/gw/config/:ro
     snex2-gw-listener:
         image: lcogt/snex2:latest
         container_name: snex2-snex2-gw-listener-1
         network_mode: bridge
+        depends_on:
+            snex2-db:
+                condition: service_healthy
         links:
             - "snex2-db:snex2-db"
         restart: "always"
@@ -67,13 +80,16 @@ services:
         environment:
             - SNEX2_DB_HOST=snex2-db
             - SNEX2_DB_PORT=5432
-            - SNEX2_DB_USER=${SNEX2_DB_USER}
-            - SNEX2_DB_PASSWORD=${SNEX2_DB_PASSWORD}
+            - SNEX2_DB_USER=${SNEX2_DB_USER:-snex2}
+            - SNEX2_DB_PASSWORD=${SNEX2_DB_PASSWORD:-snex2}
             - SNEX2_DB_BACKEND=postgres
+            - SNEX2_SECRET_KEY=${SNEX2_SECRET_KEY:?see the README}
             - SCIMMA_AUTH_USERNAME=${SCIMMA_AUTH_USERNAME}
             - SCIMMA_AUTH_PASSWORD=${SCIMMA_AUTH_PASSWORD}
             - HOPSKOTCH_GROUP_ID=${HOPSKOTCH_GROUP_ID}
             - SAVE_TEST_ALERTS=${SAVE_TEST_ALERTS:-}
             - LCO_API_KEY=${LCO_API_KEY}
         volumes:
-            - ${SNEX_GW_CONFIG_PATH}:/snex2/gw/config/:ro
+            - ${SNEX_GW_CONFIG_PATH:-./gw/config}:/snex2/gw/config/:ro
+volumes:
+    snex2-db-data:

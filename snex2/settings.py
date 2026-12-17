@@ -33,7 +33,7 @@ SLACK_BOT_TOKEN =  os.getenv('SLACK_BOT_TOKEN', '')
 # See https://docs.djangoproject.com/en/2.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'ks#e!w3m*y1g_=)%vmrdcyn*5dt0$)o^mq2f=vtj#myw#&amp;p3%i'
+SECRET_KEY = os.environ['SNEX2_SECRET_KEY']
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('SNEX2_DEBUG', '').lower() in ('1', 'true', 'yes')
@@ -151,10 +151,10 @@ else:
         'default': {
             'ENGINE': 'django.db.backends.postgresql_psycopg2',
             'NAME': 'snex2',
-            'USER': 'postgres',
-            'PASSWORD': 'postgres',
+            'USER': 'snex2',
+            'PASSWORD': 'snex2',
             'HOST': '127.0.0.1',
-            'PORT': '5432'
+            'PORT': '5435'
         }
     }
 
