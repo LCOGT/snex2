@@ -21,4 +21,5 @@ RUN /root/.local/bin/uv pip install /snex2 --no-deps --system
 WORKDIR /snex2
 
 RUN CACHE_BACKEND=django.core.cache.backends.locmem.LocMemCache \
+    SNEX2_SECRET_KEY=unused-at-build \
     python manage.py collectstatic --noinput
